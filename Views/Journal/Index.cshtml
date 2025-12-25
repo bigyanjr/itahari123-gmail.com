@@ -1,0 +1,335 @@
+@model IEnumerable<UsersApp.Models.JournalEntry>
+@{
+    ViewData["Title"] = "Journal Calendar";
+    var allTags = ViewBag.AllTags as List<UsersApp.Models.Tag> ?? new List<UsersApp.Models.Tag>();
+}
+
+<div class="journal-container">
+    <!-- Header with Actions -->
+    <div class="journal-header">
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+            <h1 class="journal-title">
+                <span class="icon">📔</span>
+                My Journal
+            </h1>
+            <div class="action-buttons">
+                <a href="@Url.Action("Create")" class="btn btn-primary btn-new-entry">
+                    <span class="btn-icon">+</span> New Entry
+                </a>
+                <div class="dropdown">
+                    <button class="btn btn-outline-primary dropdown-toggle" type="button" id="exportDropdown" data-bs-toggle="dropdown">
+                        <span class="btn-icon">📥</span> Export
+                    </button>
+                    <ul class="dropdown-menu" aria-labelledby="exportDropdown">
+                        <li><a class="dropdown-item" href="@Url.Action("Export", new { format = "json" })">Export as JSON</a></li>
+                        <li><a class="dropdown-item" href="@Url.Action("Export", new { format = "csv" })">Export as CSV</a></li>
+                        <li><a class="dropdown-item" href="@Url.Action("Export", new { format = "txt" })">Export as TXT</a></li>
+                    </ul>
+                </div>
+                <button class="btn btn-outline-secondary" id="themeToggle" title="Toggle Theme">
+                    <span class="btn-icon">🎨</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search and Filter Panel -->
+        <div class="search-filter-panel card mb-4">
+            <div class="card-body">
+                <form asp-action="Search" method="post" id="searchForm" class="row g-3">
+                    <div class="col-md-4">
+                        <label class="form-label">Search</label>
+                        <input type="text" name="SearchTerm" class="form-control" placeholder="Search entries..." id="searchInput">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Start Date</label>
+                        <input type="date" name="StartDate" class="form-control">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">End Date</label>
+                        <input type="date" name="EndDate" class="form-control">
+                    </div>
+                    <div class="col-md-2">
+                        <label class="form-label">Sort By</label>
+                        <select name="SortBy" class="form-select">
+                            <option value="date_desc">Newest First</option>
+                            <option value="date_asc">Oldest First</option>
+                            <option value="title_asc">Title A-Z</option>
+                            <option value="title_desc">Title Z-A</option>
+                        </select>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label">Filter by Tags</label>
+                        <div class="tag-filter-container">
+                            @foreach (var tag in allTags)
+                            {
+                                <label class="tag-filter-item" style="--tag-color: @tag.Color">
+                                    <input type="checkbox" name="TagIds" value="@tag.Id" class="tag-checkbox">
+                                    <span class="tag-badge" style="background-color: @tag.Color">@tag.Name</span>
+                                </label>
+                            }
+                            @if (!allTags.Any())
+                            {
+                                <span class="text-muted">No tags yet. Create tags when editing entries.</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-icon">🔍</span> Search
+                        </button>
+                        <button type="button" class="btn btn-secondary" onclick="resetSearch()">
+                            <span class="btn-icon">🔄</span> Reset
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Calendar View -->
+    <div class="calendar-section card mb-4">
+        <div class="card-header">
+            <div class="d-flex justify-content-between align-items-center">
+                <a href="@Url.Action("Index", new { year = ViewBag.PrevMonth.Year, month = ViewBag.PrevMonth.Month })"
+                   class="btn btn-outline-primary btn-nav">
+                    <span class="btn-icon">←</span> Previous
+                </a>
+                <h4 class="mb-0 calendar-month">@ViewBag.MonthName</h4>
+                <a href="@Url.Action("Index", new { year = ViewBag.NextMonth.Year, month = ViewBag.NextMonth.Month })"
+                   class="btn btn-outline-primary btn-nav">
+                    Next <span class="btn-icon">→</span>
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            @{
+                var entriesByDate = ViewBag.EntriesByDate as Dictionary<DateTime, List<UsersApp.Models.JournalEntry>>
+                    ?? new Dictionary<DateTime, List<UsersApp.Models.JournalEntry>>();
+
+                var firstDay = new DateTime((int)ViewBag.Year, (int)ViewBag.Month, 1);
+                var lastDay = firstDay.AddMonths(1).AddDays(-1);
+                var startDate = firstDay.AddDays(-(int)firstDay.DayOfWeek);
+                var endDate = startDate.AddDays(41);
+            }
+
+            <div class="calendar-grid">
+                <div class="calendar-weekdays">
+                    <div class="calendar-weekday">Sun</div>
+                    <div class="calendar-weekday">Mon</div>
+                    <div class="calendar-weekday">Tue</div>
+                    <div class="calendar-weekday">Wed</div>
+                    <div class="calendar-weekday">Thu</div>
+                    <div class="calendar-weekday">Fri</div>
+                    <div class="calendar-weekday">Sat</div>
+                </div>
+
+                @for (var date = startDate; date <= endDate; date = date.AddDays(7))
+                {
+                    <div class="calendar-week">
+                        @for (var d = date; d < date.AddDays(7); d = d.AddDays(1))
+                        {
+                            var isCurrentMonth = d.Month == (int)ViewBag.Month;
+                            var hasEntry = entriesByDate.ContainsKey(d.Date);
+                            var isToday = d.Date == DateTime.Today;
+                            var dayEntries = hasEntry ? entriesByDate[d.Date] : new List<UsersApp.Models.JournalEntry>();
+
+                            <div class="calendar-day @(isCurrentMonth ? "" : "other-month") @(hasEntry ? "has-entry" : "") @(isToday ? "today" : "")"
+                                 onclick="location.href='@Url.Action("ViewEntry", new { date = d.Date })'">
+                                <div class="calendar-day-number">@d.Day</div>
+                                @if (hasEntry)
+                                {
+                                    <div class="calendar-entry-indicators">
+                                        @foreach (var entry in dayEntries.Take(3))
+                                        {
+                                            <div class="entry-indicator" title="@(entry.Title ?? "Untitled")">
+                                                @if (entry.Tags.Any())
+                                                {
+                                                    <span class="tag-dot" style="background-color: @entry.Tags.First().Color"></span>
+                                                }
+                                                else
+                                                {
+                                                    <span class="entry-dot"></span>
+                                                }
+                                            </div>
+                                        }
+                                        @if (dayEntries.Count > 3)
+                                        {
+                                            <span class="more-indicator">+@(dayEntries.Count - 3)</span>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent Entries List -->
+    <div class="recent-entries card">
+        <div class="card-header">
+            <h5 class="mb-0">📝 Recent Entries</h5>
+        </div>
+        <div class="card-body">
+            @if (Model.Any())
+            {
+                <div class="entries-list">
+                    @foreach (var entry in Model.Take(10))
+                    {
+                        <a href="@Url.Action("ViewEntry", new { id = entry.Id })"
+                           class="entry-item">
+                            <div class="entry-item-header">
+                                <h6 class="entry-title">
+                                    @(string.IsNullOrEmpty(entry.Title) ? "Untitled" : entry.Title)
+                                </h6>
+                                <span class="entry-date">@entry.EntryDate.ToString("MMM dd, yyyy")</span>
+                            </div>
+                            <p class="entry-preview">
+                                @(entry.Content.Length > 150
+                                    ? entry.Content.Substring(0, 150) + "..."
+                                    : entry.Content)
+                            </p>
+                            @if (entry.Tags.Any())
+                            {
+                                <div class="entry-tags">
+                                    @foreach (var tag in entry.Tags)
+                                    {
+                                        <span class="tag-badge-small" style="background-color: @tag.Color">@tag.Name</span>
+                                    }
+                                </div>
+                            }
+                        </a>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="empty-state">
+                    <div class="empty-icon">📔</div>
+                    <p class="text-muted">No entries yet.</p>
+                    <a href="@Url.Action("Create")" class="btn btn-primary">Create your first entry!</a>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<!-- Theme Customization Modal -->
+<div class="modal fade" id="themeModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">🎨 Customize Theme</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3">
+                    <label class="form-label">Theme</label>
+                    <select id="themeSelect" class="form-select">
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                        <option value="custom">Custom</option>
+                    </select>
+                </div>
+                <div id="customColors" style="display: none;">
+                    <div class="mb-3">
+                        <label class="form-label">Primary Color</label>
+                        <input type="color" id="primaryColor" class="form-control form-control-color" value="#667eea">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Secondary Color</label>
+                        <input type="color" id="secondaryColor" class="form-control form-control-color" value="#764ba2">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" onclick="saveTheme()">Save Theme</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function resetSearch() {
+            document.getElementById('searchForm').reset();
+            window.location.href = '@Url.Action("Index")';
+        }
+
+        // Theme management
+        document.getElementById('themeToggle')?.addEventListener('click', function() {
+            var modal = new bootstrap.Modal(document.getElementById('themeModal'));
+            loadTheme();
+            modal.show();
+        });
+
+        function loadTheme() {
+            fetch('@Url.Action("Get", "Theme")')
+                .then(response => response.json())
+                .then(data => {
+                    document.getElementById('themeSelect').value = data.themeName || 'light';
+                    if (data.themeName === 'custom') {
+                        document.getElementById('customColors').style.display = 'block';
+                        document.getElementById('primaryColor').value = data.primaryColor || '#667eea';
+                        document.getElementById('secondaryColor').value = data.secondaryColor || '#764ba2';
+                    }
+                    applyTheme(data);
+                });
+        }
+
+        document.getElementById('themeSelect')?.addEventListener('change', function() {
+            if (this.value === 'custom') {
+                document.getElementById('customColors').style.display = 'block';
+            } else {
+                document.getElementById('customColors').style.display = 'none';
+            }
+        });
+
+        function saveTheme() {
+            const themeName = document.getElementById('themeSelect').value;
+            const primaryColor = document.getElementById('primaryColor').value;
+            const secondaryColor = document.getElementById('secondaryColor').value;
+
+            fetch('@Url.Action("Update", "Theme")', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/x-www-form-urlencoded',
+                },
+                body: `themeName=${themeName}&primaryColor=${primaryColor}&secondaryColor=${secondaryColor}`
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    loadTheme();
+                    bootstrap.Modal.getInstance(document.getElementById('themeModal')).hide();
+                }
+            });
+        }
+
+        function applyTheme(theme) {
+            const root = document.documentElement;
+            if (theme.themeName === 'dark') {
+                root.style.setProperty('--primary-color', '#667eea');
+                root.style.setProperty('--secondary-color', '#764ba2');
+                root.style.setProperty('--bg-color', '#1a1a1a');
+                root.style.setProperty('--text-color', '#ffffff');
+                root.style.setProperty('--card-bg', '#2d2d2d');
+            } else if (theme.themeName === 'custom') {
+                root.style.setProperty('--primary-color', theme.primaryColor);
+                root.style.setProperty('--secondary-color', theme.secondaryColor);
+                root.style.setProperty('--bg-color', theme.backgroundColor || '#ffffff');
+                root.style.setProperty('--text-color', theme.textColor || '#000000');
+            } else {
+                root.style.setProperty('--primary-color', '#667eea');
+                root.style.setProperty('--secondary-color', '#764ba2');
+                root.style.setProperty('--bg-color', '#ffffff');
+                root.style.setProperty('--text-color', '#000000');
+            }
+        }
+
+        // Load theme on page load
+        document.addEventListener('DOMContentLoaded', loadTheme);
+    </script>
+}

@@ -1,0 +1,109 @@
+@model UsersApp.ViewModels.JournalEntryViewModel
+@{
+    ViewData["Title"] = "Journal Entry";
+}
+
+<div class="journal-view-container">
+    <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+            <h3 class="mb-0">
+                <span class="icon">📔</span> Journal Entry
+            </h3>
+            <div class="entry-actions">
+                <a href="@Url.Action("Edit", new { id = Model.Id })" class="btn btn-sm btn-primary">
+                    <span class="btn-icon">✏️</span> Edit
+                </a>
+                @if (Model.Id.HasValue)
+                {
+                    <form asp-action="Delete" method="post" class="d-inline">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <button type="submit" class="btn btn-sm btn-danger" onclick="return confirm('Are you sure you want to delete this entry?')">
+                            <span class="btn-icon">🗑️</span> Delete
+                        </button>
+                    </form>
+                }
+                <a href="@Url.Action("Index")" class="btn btn-sm btn-secondary">
+                    <span class="btn-icon">←</span> Back to Calendar
+                </a>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="entry-meta mb-4">
+                <div class="entry-date-badge">
+                    <span class="date-icon">📅</span>
+                    <span>@Model.EntryDate.ToString("MMMM dd, yyyy")</span>
+                </div>
+                @if (Model.IsMarkdown)
+                {
+                    <span class="badge bg-info">Markdown</span>
+                }
+            </div>
+            
+            @if (!string.IsNullOrEmpty(Model.Title))
+            {
+                <h2 class="entry-title-display mb-4">@Model.Title</h2>
+            }
+            
+            <div class="journal-content @(Model.IsMarkdown ? "markdown-content" : "plain-content")">
+                @if (Model.IsMarkdown)
+                {
+                    @Html.Raw(RenderMarkdown(Model.Content))
+                }
+                else
+                {
+                    @Html.Raw(Model.Content.Replace("\n", "<br/>"))
+                }
+            </div>
+
+            @if (Model.TagIds != null && Model.TagIds.Any())
+            {
+                <div class="entry-tags-display mt-4">
+                    <strong>Tags:</strong>
+                    @{
+                        var entryTags = ViewBag.EntryTags as List<UsersApp.Models.Tag> ?? new List<UsersApp.Models.Tag>();
+                    }
+                    <div class="tags-container mt-2">
+                        @foreach (var tag in entryTags)
+                        {
+                            <span class="tag-badge-display" style="background-color: @tag.Color">@tag.Name</span>
+                        }
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@functions {
+    private string RenderMarkdown(string content)
+    {
+        if (string.IsNullOrEmpty(content)) return "";
+        
+        var html = content;
+        
+        // Bold (**text**)
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"\*\*(.*?)\*\*", "<strong>$1</strong>");
+        
+        // Italic (*text*)
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"\*(.*?)\*", "<em>$1</em>");
+        
+        // Headers
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"^### (.*?)$", "<h3>$1</h3>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"^## (.*?)$", "<h2>$1</h2>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"^# (.*?)$", "<h1>$1</h1>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        
+        // Lists
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"^- (.*?)$", "<li>$1</li>", System.Text.RegularExpressions.RegexOptions.Multiline);
+        
+        // Code
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"`(.*?)`", "<code>$1</code>");
+        
+        // Links
+        html = System.Text.RegularExpressions.Regex.Replace(html, @"\[(.*?)\]\((.*?)\)", "<a href=\"$2\">$1</a>");
+        
+        // Line breaks
+        html = html.Replace("\n", "<br/>");
+        
+        return html;
+    }
+}

@@ -1,0 +1,41 @@
+﻿@{
+    ViewData["Title"] = "Home Page";
+}
+@using Microsoft.AspNetCore.Identity
+@inject SignInManager<Users> SignInManager
+
+<div class="text-center">
+    <h1 class="display-4 mb-4">Welcome to Daily Journal Tracking</h1>
+    <p class="lead mb-5">Track your daily thoughts, experiences, and moods in one beautiful place.</p>
+    
+    @if (SignInManager.IsSignedIn(User))
+    {
+        <div class="row mt-5">
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h3 class="card-title">📔 Journal</h3>
+                        <p class="card-text">Write and organize your daily journal entries with calendar navigation.</p>
+                        <a href="@Url.Action("Index", "Journal")" class="btn btn-primary">Go to Journal</a>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-body">
+                        <h3 class="card-title">😊 Mood Tracker</h3>
+                        <p class="card-text">Track your moods over time and visualize your emotional patterns.</p>
+                        <a href="@Url.Action("Index", "Mood")" class="btn btn-primary">Go to Mood Tracker</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-info">
+            <h4>Get Started</h4>
+            <p>Please <a asp-controller="Account" asp-action="Login">login</a> or <a asp-controller="Account" asp-action="Register">register</a> to start tracking your journal and moods.</p>
+        </div>
+    }
+</div>

@@ -1,0 +1,88 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Daily Journal Tracking</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/UsersApp.styles.css" asp-append-version="true" />
+    <style id="themeStyles"></style>
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-dark bg-primary border-bottom box-shadow mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-bold" asp-area="" asp-controller="Home" asp-action="Index">
+                    <i class="bi bi-journal-text"></i> Daily Journal Tracking
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                    <ul class="navbar-nav flex-grow-1">
+                        <li class="nav-item">
+                            <a class="nav-link text-white" asp-area="" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-white" asp-area="" asp-controller="Journal" asp-action="Index">Journal</a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link text-white" asp-area="" asp-controller="Mood" asp-action="Index">Mood Tracker</a>
+                        </li>
+                        <partial name="_LoginPartial" />
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted bg-light">
+        <div class="container">
+            &copy; 2024 - Daily Journal Tracking - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    <script>
+        // Load theme on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            if (typeof loadTheme === 'function') {
+                loadTheme();
+            } else {
+                // Fallback theme loading
+                fetch('@Url.Action("Get", "Theme")')
+                    .then(response => response.json())
+                    .then(data => {
+                        const root = document.documentElement;
+                        if (data.themeName === 'dark') {
+                            root.style.setProperty('--primary-color', '#667eea');
+                            root.style.setProperty('--secondary-color', '#764ba2');
+                            root.style.setProperty('--bg-color', '#1a1a1a');
+                            root.style.setProperty('--text-color', '#ffffff');
+                            root.style.setProperty('--card-bg', '#2d2d2d');
+                            root.style.setProperty('--border-color', '#404040');
+                            root.style.setProperty('--hover-color', '#3a3a3a');
+                        } else if (data.themeName === 'custom') {
+                            root.style.setProperty('--primary-color', data.primaryColor || '#667eea');
+                            root.style.setProperty('--secondary-color', data.secondaryColor || '#764ba2');
+                            root.style.setProperty('--bg-color', data.backgroundColor || '#ffffff');
+                            root.style.setProperty('--text-color', data.textColor || '#000000');
+                        }
+                    })
+                    .catch(() => {
+                        // Use default theme if fetch fails
+                    });
+            }
+        });
+    </script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>
